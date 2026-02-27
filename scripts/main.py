@@ -1,7 +1,9 @@
 '''
 TODO:
 - how to take account of dark counts for statistics?
-- how to calculate dt (coincidence window)?
+- how to calculate dt (coincidence window)? 
+right now we're inputting it from the command line, 
+but maybe we could calculate it from the data? necessary for g2(0)
 - when getting N1 and N2, do we need to exclude the coincidence counts N12?
 - optional: have two threads, one reading in data to a list and the other writing to disk
 - optional: have this script signal the arduino to begin data collection
@@ -73,7 +75,7 @@ def calculate_g2_zero(N12, N1, N2, T, dt):
 
 
 # ===== MODE 1: NAIVE (Single Threaded) =====
-def run_naive(ser, writer, duration_seconds=5, verbose=True):
+def run_naive(ser, duration_seconds=5, verbose=True):
     if verbose:
         print("[Mode] Naive: Single-threaded blocking I/O.")
         print("Warning: High event rates may cause buffer overflows.")
@@ -86,7 +88,7 @@ def run_naive(ser, writer, duration_seconds=5, verbose=True):
         while True:
             elapsed = time.time() - start_time
             if elapsed >= duration_seconds:
-                print(f"\nData collection finished ({elapsed:.3f}s). Stopping.")
+                print(f"\nData collection finished ({elapsed:.3f}s). Events: {count}. Stopping.")
                 break
             # 1. BLOCKING READ: Waits here until 9 bytes arrive
             data = ser.read(PACKET_SIZE)
@@ -104,9 +106,6 @@ def run_naive(ser, writer, duration_seconds=5, verbose=True):
     except KeyboardInterrupt:
         print(f"\nStopped. Total events: {count}")
     finally:
-        if data_rows:
-            writer.writerows(data_rows)
-        
         return data_rows
 
 
@@ -114,18 +113,25 @@ def main():
     default_filename = f"data/{time.strftime('%Y%m%d_%H%M%S')}.csv"
 
     parser = argparse.ArgumentParser(description="Capture photon events to CSV.")
-    parser.add_argument("--port", required=True, help="Serial port, e.g. /dev/tty.usbmodemXXXX")
+    parser.add_argument("--port", default="/dev/tty.usbmodem187177701", help="Serial port, e.g. /dev/tty.usbmodemXXXX")
     parser.add_argument("--baud", type=int, default=115200, help="Serial baud rate")
     parser.add_argument("--output", default=default_filename, help="CSV output path")
     parser.add_argument("--duration", type=float, default=5.0, help="Capture duration in seconds")
     parser.add_argument("--dt", type=float, default=1e-6, help="Coincidence window in seconds")
     parser.add_argument("--quiet", action="store_true", help="Disable progress output")
+    parser.add_argument("--test", action="store_true", help="Testing mode: don't save to CSV file")
     args = parser.parse_args()
 
-    with serial.Serial(args.port, args.baud, timeout=None) as ser:
-        with open(args.output, "w", newline="") as csv_file:
-            writer = csv.writer(csv_file)
-            data_rows = run_naive(ser, writer, duration_seconds=args.duration, verbose=not args.quiet)
+    # make timeout = args.duration so it doesn't block indefinitely on serial read
+    with serial.Serial(args.port, args.baud, timeout=args.duration) as ser:
+        if args.test:
+            # don't save data in testing mode
+            data_rows = run_naive(ser, duration_seconds=args.duration, verbose=not args.quiet)
+        else:
+            with open(args.output, "w", newline="") as csv_file:
+                writer = csv.writer(csv_file)
+                data_rows = run_naive(ser, duration_seconds=args.duration, verbose=not args.quiet)
+                writer.writerows(data_rows)
     
     # Calculate g2(0) if we have data
     if data_rows:

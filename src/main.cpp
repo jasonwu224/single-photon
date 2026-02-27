@@ -1,7 +1,5 @@
 /*
 TODO:
-- replace serial.print with serial.write
-- use serial.write to send an aligned struct of (timestamp, mask)
 - optional: add a buffer to store events in case the main loop is too slow
   - this could be a ring buffer
   - only necessary if our signal rate is too low compared to the dark rate
