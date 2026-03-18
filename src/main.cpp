@@ -35,6 +35,7 @@ void enableCycleCounter()
   ARM_DWT_CTRL |= ARM_DWT_CTRL_CYCCNTENA;
 }
 
+// packed prevents padding extra bytes for alignment, so it's only 9 bytes
 struct __attribute__((packed)) EventPacket
 {
   uint64_t timestamp;

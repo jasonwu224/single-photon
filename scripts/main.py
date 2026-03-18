@@ -130,6 +130,7 @@ def main():
         else:
             with open(args.output, "w", newline="") as csv_file:
                 writer = csv.writer(csv_file)
+                writer.writerow(["wall_time (s)", "timestamp (ns)", "channel"])
                 data_rows = run_naive(ser, duration_seconds=args.duration, verbose=not args.quiet)
                 writer.writerows(data_rows)
     
