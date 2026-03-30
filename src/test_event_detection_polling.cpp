@@ -30,10 +30,12 @@ void loop()
         uint8_t current_state = digitalReadFast(0);
 
         // Detect a CHANGING edge
-        if (current_state != last_state)
-        {
-            edge_count++;
-        }
+        // if (current_state != last_state)
+        // {
+        //     edge_count++;
+        // }
+        edge_count += current_state ^ last_state;
+        // could change this to edge_count += current_state^last_state for SPEED
 
         last_state = current_state;
     }
